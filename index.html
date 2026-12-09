@@ -1,0 +1,173 @@
+<!DOCTYPE html>
+<html lang="vi">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<meta name="format-detection" content="telephone=no, date=no, address=no, email=no">
+<title>Bếp Viettel – Đặt suất ăn</title>
+<meta name="claude:search" content="Bản mô phỏng tương tác ứng dụng web đặt suất ăn của bếp ăn Viettel trên điện thoại. Người dùng xem lịch tháng, chạm vào một ngày để mở thẻ suất ăn Bữa trưa – Thẻ thường của ngày đó, rồi quay lại lịch. Giao diện trắng, logo đỏ, lịch 7 cột với tiêu đề xám, thẻ món ăn dải xanh navy.">
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link href="https://fonts.googleapis.com/css2?family=Roboto:wght@400;500;600;700&display=swap" rel="stylesheet">
+<style>
+/* VOICE: một bản dựng lại trung thực của app nội bộ – gọn, rõ, không trang trí thêm
+   IDEA: tấm lịch suất ăn treo ở bếp, mỗi ô ngày là một cánh cửa mở ra thẻ ăn
+   PICTURE: lịch tháng 7 cột chiếm gần hết màn đầu; thẻ ăn có banner món ăn vẽ vector
+   COLOUR and TYPE: đỏ Viettel #EE0033, xám tiêu đề #737B87, navy #001A8C; FS PF BeauSans Pro, dự phòng Roboto
+   LAYOUT: khung điện thoại 390px ở giữa, hai màn chuyển qua lại theo #hash */
+:root{color-scheme:light dark;--red:#EE0033;--ink:light-dark(#1D1D1D,#ECECEC);--sub:light-dark(#5E5E5E,#A9ADB3);--line:light-dark(#E2E4E7,#34373C);
+--bg:light-dark(#EEF0F1,#16181B);--card:light-dark(#FFFFFF,#202327);--head:light-dark(#737B87,#4A505A);--out:light-dark(#EEF0F1,#1B1D21);--off:light-dark(#E3E4E6,#2A2D32);
+--outInk:light-dark(#B8BCC2,#5A5F66);--today:light-dark(#DCF0DC,#1E3A22);--green:#4CAF50;--orange:#FF9800;--navy:#001A8C;--page:light-dark(#DDE1E5,#0E0F11)}
+:root[data-theme=light]{color-scheme:light}:root[data-theme=dark]{color-scheme:dark}
+*{box-sizing:border-box;min-width:0}
+body{margin:0;background:var(--page);color:var(--ink);font:16px/1.45 "FS PF BeauSans Pro","FS BeauSans Pro",Roboto,system-ui,sans-serif;overflow-x:clip}
+body{min-height:100vh;display:grid;place-items:center}
+.phone{width:390px;height:844px;overflow-y:auto;overscroll-behavior:contain;background:var(--bg);display:flex;flex-direction:column;border-radius:28px;box-shadow:0 0 0 1px var(--line),0 20px 50px rgba(0,0,0,.18)}
+@media (max-width:420px),(max-height:860px) and (max-width:820px){body{display:block}.phone{width:100%;height:100dvh;border-radius:0;box-shadow:none}}
+header{height:64px;background:var(--card);border-bottom:1px solid var(--line);display:grid;grid-template-columns:52px 1fr 52px;align-items:center;position:sticky;top:0;z-index:5}
+header button{width:44px;height:44px;margin-left:6px;border:0;background:none;color:var(--ink);border-radius:10px;cursor:pointer;display:grid;place-items:center}
+header button:focus-visible,.day:focus-visible,.btn:focus-visible,.month:focus-within{outline:3px solid #0A84FF;outline-offset:2px}
+header svg.logo{height:30px;justify-self:center}
+.view{display:none;flex:1;flex-direction:column}.view.on{display:flex}
+.stats{display:flex;justify-content:center;gap:40px;padding:14px 16px 28px;font-size:15px}.stats b{color:#FF8A00}
+.sheet{background:var(--card);border-radius:16px 16px 0 0;padding:16px;display:flex;flex-direction:column;align-items:center;gap:16px;flex:1}
+.month{position:relative;display:flex;align-items:center;gap:10px;border:1px solid var(--line);border-radius:10px;padding:10px 18px;font-weight:700}
+.month select{position:absolute;inset:0;opacity:0;font-size:16px;cursor:pointer}
+.legend{display:flex;flex-wrap:wrap;justify-content:center;gap:6px 14px;font-size:13px}.legend span{display:flex;align-items:center;gap:5px}
+.sw{width:12px;height:12px;border-radius:4px;display:inline-block}
+.cal{width:100%;border:1px solid var(--line);display:grid;grid-template-columns:repeat(7,minmax(0,1fr))}
+.cal .h{background:var(--head);color:#fff;font-size:12px;text-align:center;padding:14px 0;border-right:1px solid rgba(255,255,255,.15);white-space:nowrap}
+.day{position:relative;height:54px;border:0;border-right:1px solid var(--line);border-top:1px solid var(--line);background:var(--card);color:var(--ink);font:inherit;font-size:16px;cursor:pointer;display:flex;flex-direction:column;align-items:center;justify-content:center;gap:1px;padding:0;transition:background .15s}
+.day:hover:not(:disabled){background:light-dark(#FFF1F4,#2B1E22)}
+.day.out{background:var(--out);color:var(--outInk);cursor:default}.day.off{background:var(--off);color:var(--outInk);cursor:default}
+.day.today{background:var(--today);color:var(--green)}.day.today small{font-size:10px}
+.day.sel{box-shadow:inset 0 0 0 2px var(--red)}
+.day i{position:absolute;bottom:6px;width:6px;height:6px;border-radius:50%}
+.note{width:100%;display:grid;grid-template-columns:auto 1fr;gap:8px;font-size:14px}.note b{white-space:nowrap}
+.chk{width:100%;display:flex;align-items:center;gap:10px;padding-left:8px;font-size:15px;min-height:44px;cursor:pointer}
+.chk input{width:20px;height:20px;accent-color:var(--red)}
+.btn{width:240px;height:48px;border:0;border-radius:12px;background:var(--red);color:#fff;font:inherit;font-size:16px;font-weight:500;cursor:pointer}
+.msg{min-height:20px;font-size:14px;color:var(--sub);text-align:center}
+/* ticket */
+.ticket{flex:1;padding:12px;display:flex;flex-direction:column;align-items:center;gap:18px;background:light-dark(#FCF8FA,#16181B)}
+.user{width:100%;background:var(--card);border-radius:12px;padding:14px 16px;text-align:center;box-shadow:0 2px 8px rgba(0,0,0,.06)}
+.user b{display:block;font-size:16px;font-weight:600}.user a,.user a[href^="tel"]{color:inherit;text-decoration:none;pointer-events:none}
+.user span{color:light-dark(#9A9EA4,#8A8F96);font-size:16px}
+.daterow{width:100%;position:relative;display:flex;justify-content:center;height:60px}
+.chip{background:#E8001F;color:#fff;font-size:20px;border-radius:8px;padding:8px 14px;height:fit-content;white-space:nowrap}
+.dot{position:absolute;right:6px;top:18px;width:60px;height:60px;border-radius:50%;background:light-dark(rgba(233,233,236,.9),rgba(70,72,78,.6))}
+.mcard{width:100%;border-radius:6px;overflow:hidden;background:#fff;box-shadow:0 2px 8px rgba(0,0,0,.12)}
+.mcard svg{display:block;width:100%;height:auto}
+.band{background:var(--navy);color:#fff;text-align:center;padding:20px 16px 18px;position:relative}
+.band::before{content:"";position:absolute;left:0;right:0;top:-5px;height:8px;background:radial-gradient(circle at 4px 0,transparent 4px,var(--navy) 4.5px) 0 0/8px 8px repeat-x}
+.band small{display:block;font-size:12px;font-weight:700;letter-spacing:.02em}.band strong{font-size:22px}
+.ring{position:relative;width:110px;height:110px;margin:10px 0}
+.ring i{position:absolute;left:50%;top:50%;width:8px;height:8px;border-radius:50%;border:4px solid #D6336C;transform:translate(-50%,-50%);opacity:0;animation:ripple 1s linear infinite}
+.ring i:nth-child(2){animation-delay:.5s}
+@keyframes ripple{from{width:8px;height:8px;opacity:1;border-color:#D6336C}to{width:110px;height:110px;opacity:0;border-color:#F3C6D6}}
+@media (prefers-reduced-motion:reduce){.ring i{animation:none}.ring i:first-child{width:76px;height:76px;opacity:1;border-color:#E58FAD}}
+.meta{font-size:14px;color:var(--sub);text-align:center;margin-top:-10px}
+</style>
+</head>
+<body>
+<div class="phone">
+<header>
+  <button id="nav" aria-label="Menu"><svg width="22" height="18" viewBox="0 0 22 18" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round"><path d="M1 2h20M1 9h20M1 16h20"/></svg></button>
+  <svg class="logo" viewBox="0 0 1280 272" role="img" aria-label="viettel"><path fill="#EE0033" fill-rule="evenodd" d="M915 97L908 110L906 120L905 120L905 124L904 125L904 130L903 131L902 180L903 181L904 198L905 198L905 202L906 203L906 206L909 216L916 228L927 238L943 248L952 250L956 250L956 252L968 252L969 254L1110 254L1114 252L1118 246L1120 242L1120 222L990 222L990 221L984 221L969 215L962 208L958 198L956 188L956 188L956 174L1100 174L1101 172L1106 172L1112 170L1116 168L1122 162L1126 154L1126 150L1128 150L1128 124L1126 124L1126 114L1120 101L1118 100L1116 95L1112 92L1112 90L1104 83L1088 74L1078 72L1074 70L1064 69L1064 68L1045 67L1044 66L991 66L990 67L979 67L978 68L966 69L966 70L962 70L962 71L958 71L958 72L954 72L945 75L927 85ZM954 158L956 128L956 128L958 120L966 108L983 100L992 98L993 98L1002 98L1003 96L1024 96L1025 98L1036 98L1037 98L1046 100L1060 106L1070 115L1074 123L1074 128L1075 128L1074 136L1072 140L1068 142L983 142L982 143L973 144L964 148L958 153L957 156L956 158ZM357 94L348 109L345 118L344 128L343 128L343 136L342 137L342 186L343 186L343 194L344 195L345 204L348 214L350 216L350 218L355 226L358 229L358 230L368 240L370 240L374 244L380 246L383 248L386 248L388 250L400 252L401 252L408 252L409 254L550 254L558 248L560 244L560 222L430 222L430 221L424 221L424 220L414 218L406 213L400 206L396 196L396 181L394 180L395 174L540 174L541 172L548 172L554 168L562 162L566 152L568 127L566 126L566 120L566 120L564 112L562 106L562 104L556 94L546 85L545 85L540 80L524 73L510 70L510 69L504 69L504 68L484 67L484 66L431 66L430 67L419 67L418 68L406 69L406 70L401 70L400 71L397 71L385 75L371 82ZM394 158L394 133L396 132L396 125L398 119L400 114L407 108L408 108L413 104L423 100L432 98L433 98L442 98L443 96L464 96L464 98L476 98L477 98L490 100L502 106L509 114L514 125L514 136L508 142L422 142L422 143L416 143L405 147L397 154L396 158ZM274 66L265 70L262 74L260 80L260 240L262 246L267 252L271 254L302 254L306 252L312 244L312 77L310 73L302 67L299 67L298 66ZM3 66L3 68L11 84L13 86L27 116L29 117L42 144L44 146L58 176L60 177L93 242L101 250L107 254L114 254L115 256L140 256L140 254L144 254L152 252L160 244L186 193L188 192L202 162L204 160L218 131L220 130L234 100L236 98L250 69L252 68L252 66L218 66L218 67L212 67L203 71L195 78L188 90L188 92L180 107L180 110L172 124L172 126L164 141L164 144L157 156L157 158L149 173L149 176L141 190L141 192L132 210L130 213L127 213L122 208L116 194L116 192L106 176L106 173L98 156L98 154L88 138L88 135L78 116L78 114L70 98L70 95L62 81L58 78L58 76L50 70L42 67L37 67L36 66ZM1167 23L1161 27L1158 32L1158 36L1157 37L1157 194L1158 195L1158 206L1159 206L1159 210L1162 220L1165 223L1166 226L1169 229L1169 230L1178 238L1192 246L1204 250L1214 252L1215 252L1224 252L1224 254L1264 254L1268 252L1274 248L1276 242L1276 222L1248 222L1248 221L1241 221L1240 220L1232 219L1222 214L1214 206L1210 198L1210 187L1208 186L1208 32L1204 26L1196 22L1170 22ZM579 66L579 86L582 92L589 98L611 98L611 198L612 198L612 206L613 207L615 218L622 230L629 236L630 236L638 242L658 250L668 252L669 252L678 252L678 254L718 254L724 250L730 242L730 222L702 222L702 221L695 221L694 220L686 219L676 214L668 206L666 202L664 195L664 194L664 189L662 188L662 98L770 98L771 198L772 198L772 206L773 207L774 214L780 226L785 231L786 234L788 234L792 238L798 242L800 244L804 244L812 248L824 250L825 252L844 252L844 254L878 254L882 252L888 246L890 242L890 222L862 222L862 221L855 221L854 220L844 218L836 214L830 208L826 200L824 194L824 194L824 184L822 184L822 99L824 98L878 98L884 94L888 86L888 66L823 66L822 32L818 25L810 22L784 22L777 25L774 28L771 37L770 66L663 66L662 33L658 26L650 22L624 22L617 25L614 28L611 35L610 66ZM310 20L306 16L300 14L271 14L267 16L262 21L260 27L260 64L262 59L269 52L275 50L284 48L285 48L302 48L306 46L310 42L312 36L312 25Z"/></svg>
+  <span></span>
+</header>
+
+<section class="view on" id="v-cal" aria-label="Lịch đặt suất ăn">
+  <div class="stats"><span>Số suất đã ăn : <b id="nEat">0</b></span><span>Số suất đã hủy : <b>0</b></span></div>
+  <div class="sheet">
+    <label class="month"><svg width="18" height="18" viewBox="0 0 18 18" fill="none" stroke="#9AA0A6" stroke-width="1.5"><rect x="1.5" y="3" width="15" height="13.5" rx="2"/><path d="M1.5 7h15M5.5 1v4M12.5 1v4"/></svg><span id="mLabel">Tháng 12 - 2026</span><svg width="14" height="14" viewBox="0 0 14 14" fill="none" stroke="currentColor" stroke-width="2"><path d="M2 5l5 5 5-5"/></svg><select id="mSel" aria-label="Chọn tháng"></select></label>
+    <div class="legend"><span><svg width="13" height="13" viewBox="0 0 24 24"><path fill="#E53935" d="M12 2l2.9 6.9 7.1.6-5.4 4.7 1.7 7.3L12 17.8 5.7 21.5l1.7-7.3L2 9.5l7.1-.6z"/></svg>Suất đặc biệt</span><span><i class="sw" style="background:var(--green)"></i>Đã đặt</span><span><i class="sw" style="background:var(--orange)"></i>Đã ăn</span><span><i class="sw" style="background:#D3D5D9"></i>Ngày nghỉ</span></div>
+    <div class="cal" id="cal"></div>
+    <div class="note"><b>Chú ý :</b><span>- Chọn ngày và nhấn vào đặt suất ăn cho từng ngày cụ thể<br>- Cho phép đặt suất ăn trước một ngày</span></div>
+    <label class="chk"><input type="checkbox" id="all">Chọn tất cả từ thứ 2 đến thứ 6</label>
+    <button class="btn" id="book">ĐẶT SUẤT ĂN</button>
+    <div class="msg" id="msg" role="status">Chạm vào một ngày để xem thẻ suất ăn.</div>
+  </div>
+</section>
+
+<section class="view" id="v-ticket" aria-label="Thẻ suất ăn">
+  <div class="ticket">
+    <div class="user"><span>84989075516</span></div>
+    <div class="daterow"><div class="chip" id="chip">08/12/2026</div><div class="dot"></div></div>
+    <div class="mcard">
+      <svg viewBox="0 0 366 122" aria-hidden="true">
+        <rect width="366" height="122" fill="#fff"/>
+        <g id="food"></g>
+      </svg>
+      <div class="band"><small>BỮA TRƯA</small><strong>Thẻ thường</strong></div>
+    </div>
+    <div class="ring" role="img" aria-label="Đang tải"><i></i><i></i></div>
+  </div>
+</section>
+</div>
+
+<script>
+{
+const today = new Date(2026, 11, 8);
+const holidays = new Set(["2026-12-22", "2027-01-01", "2026-09-02", "2026-04-30", "2026-05-01"]);
+const pad = n => String(n).padStart(2, "0");
+const key = d => d.getFullYear() + "-" + pad(d.getMonth() + 1) + "-" + pad(d.getDate());
+const fmt = d => pad(d.getDate()) + "/" + pad(d.getMonth() + 1) + "/" + d.getFullYear();
+const DOW = ["Chủ nhật","Thứ 2","Thứ 3","Thứ 4","Thứ 5","Thứ 6","Thứ 7"];
+let view = new Date(2026, 11, 1);
+const booked = new Set(); let selected = new Set();
+const cal = document.getElementById("cal"), sel = document.getElementById("mSel"), msg = document.getElementById("msg");
+for (let m = 0; m < 12; m++) { const o = document.createElement("option"); o.value = m; o.textContent = "Tháng " + (m + 1) + " - 2026"; sel.appendChild(o); }
+sel.value = 11;
+sel.addEventListener("change", () => { view = new Date(2026, +sel.value, 1); selected.clear(); document.getElementById("all").checked = false; render(); });
+function render() {
+  document.getElementById("mLabel").textContent = "Tháng " + (view.getMonth() + 1) + " - " + view.getFullYear();
+  const first = new Date(view.getFullYear(), view.getMonth(), 1);
+  const start = new Date(first); start.setDate(1 - ((first.getDay() + 6) % 7));
+  let h = ["THỨ 2","THỨ 3","THỨ 4","THỨ 5","THỨ 6","THỨ 7","CN"].map(d => '<div class="h">' + d + '</div>').join("");
+  for (let i = 0; i < 42; i++) {
+    const d = new Date(start); d.setDate(start.getDate() + i);
+    const k = key(d), inM = d.getMonth() === view.getMonth();
+    const off = holidays.has(k), isToday = k === key(today);
+    const cls = ["day", !inM ? "out" : "", off ? "off" : "", isToday ? "today" : "", selected.has(k) ? "sel" : ""].join(" ");
+    const dot = booked.has(k) ? '<i style="background:var(--green)"></i>' : "";
+    h += '<button class="' + cls + '" data-k="' + k + '"' + (!inM || off ? " disabled" : "") + ' aria-label="' + DOW[d.getDay()] + " " + fmt(d) + (off ? ", ngày nghỉ" : "") + '">' + d.getDate() + (isToday ? "<small>Hôm nay</small>" : "") + dot + '</button>';
+  }
+  cal.innerHTML = h;
+}
+cal.addEventListener("click", e => {
+  const b = e.target.closest(".day"); if (!b || b.disabled) return;
+  location.hash = "the-" + b.dataset.k.replace(/-/g, "");
+});
+document.getElementById("all").addEventListener("change", e => {
+  selected.clear();
+  if (e.target.checked) for (const b of cal.querySelectorAll(".day:not(:disabled)")) { const [y, m, dd] = b.dataset.k.split("-").map(Number); const d = new Date(y, m - 1, dd); if (d.getDay() >= 1 && d.getDay() <= 5 && d > today) selected.add(b.dataset.k); }
+  render(); msg.textContent = e.target.checked ? "Đã chọn " + selected.size + " ngày từ thứ 2 đến thứ 6." : "Chạm vào một ngày để xem thẻ suất ăn.";
+});
+document.getElementById("book").addEventListener("click", () => {
+  if (!selected.size) { msg.textContent = "Tích ô Chọn tất cả từ thứ 2 đến thứ 6 để đặt nhiều ngày, hoặc chạm một ngày để xem thẻ."; return; }
+  selected.forEach(k => booked.add(k)); msg.textContent = "Đã đặt " + selected.size + " suất ăn (bản mô phỏng)."; selected.clear(); document.getElementById("all").checked = false; render();
+});
+// food banner
+const P = [["#D9783A",-14,28,84,60],["#F2C14E",-4,34,36,24],["#E53935",18,40,40,26],["#8EC9F0",150,10,74,44],["#FB8C00",158,16,26,20],["#F9A825",182,18,26,22],["#7CB342",200,14,16,14],["#F5D07A",250,18,78,66],["#8D3B3B",256,22,66,52],["#F0B95A",260,22,58,40],["#8EC9F0",332,40,50,40],["#E7A84B",338,34,24,14],["#9CCC65",356,30,22,14],["#C9874A",92,56,82,56],["#A1453B",100,62,30,26],["#6D2E2E",124,58,30,28],["#8EC9F0",190,72,70,44],["#E53950",198,78,34,28],["#8BC34A",230,80,22,20],["#F5C04A",-6,98,46,30],["#E53935",10,102,20,14],["#F2A65A",296,98,40,26]];
+document.getElementById("food").innerHTML = P.map(([c,x,y,w,h]) => '<ellipse cx="' + (x + w/2) + '" cy="' + (y + h/2) + '" rx="' + w/2 + '" ry="' + h/2 + '" fill="' + c + '"/>').join("") + '<rect x="70" y="-2" width="22" height="34" rx="6" fill="#2E3B2F"/><rect x="94" y="4" width="22" height="40" rx="6" fill="#E53935"/><rect x="278" y="84" width="90" height="10" rx="3" fill="#A5D64A" transform="rotate(-6 323 89)"/>';
+function route() {
+  const m = location.hash.match(/^#the-(\d{4})(\d{2})(\d{2})$/);
+  const t = document.getElementById("v-ticket"), c = document.getElementById("v-cal"), nav = document.getElementById("nav");
+  if (m) {
+    const d = new Date(+m[1], +m[2] - 1, +m[3]);
+    document.getElementById("chip").textContent = fmt(d);
+    t.classList.add("on"); c.classList.remove("on");
+    nav.setAttribute("aria-label", "Quay lại lịch"); nav.innerHTML = '<svg width="22" height="22" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M15 5l-7 7 7 7"/></svg>';
+    document.querySelector(".phone").scrollTop = 0; window.scrollTo(0, 0);
+  } else {
+    c.classList.add("on"); t.classList.remove("on");
+    nav.setAttribute("aria-label", "Menu"); nav.innerHTML = '<svg width="22" height="18" viewBox="0 0 22 18" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round"><path d="M1 2h20M1 9h20M1 16h20"/></svg>';
+  }
+}
+document.getElementById("nav").addEventListener("click", () => { if (location.hash) { history.length > 1 && /^#the-/.test(location.hash) ? (location.hash = "") : (location.hash = ""); } });
+window.addEventListener("hashchange", route);
+render(); route();
+}
+</script>
+</body>
+</html>
